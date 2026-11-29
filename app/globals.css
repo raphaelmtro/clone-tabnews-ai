@@ -1,0 +1,15 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background-color: #ffe4ec;
+  color: #30242a;
+  font: 2rem/1.5 system-ui, sans-serif;
+}
+
+ul {
+  padding: 0 1rem;
+  list-style-position: inside;
+  text-align: center;
+}
