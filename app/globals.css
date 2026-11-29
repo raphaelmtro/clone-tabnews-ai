@@ -5,11 +5,32 @@ body {
   place-items: center;
   background-color: #ffe4ec;
   color: #30242a;
-  font: 2rem/1.5 system-ui, sans-serif;
+  font: 1.125rem/1.6 system-ui, sans-serif;
 }
 
-ul {
-  padding: 0 1rem;
-  list-style-position: inside;
-  text-align: center;
+main {
+  max-width: 36rem;
+  padding: 3rem 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+}
+
+.published-total {
+  margin-top: 2rem;
+}
+
+.published-count {
+  display: inline-block;
+  min-inline-size: 6em;
+}
+
+a {
+  color: #811844;
+  font-weight: 650;
+  text-underline-offset: 0.2em;
 }

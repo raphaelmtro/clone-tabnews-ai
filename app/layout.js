@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Names",
+  title: "Work in progress",
 };
 
 export default function RootLayout({ children }) {
