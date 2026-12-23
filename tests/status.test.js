@@ -1,0 +1,80 @@
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+
+const baseUrl = inject("baseUrl");
+
+describe("GET /api/v1/status", () => {
+  // Direct connection used to cross-check what the API reports.
+  let db;
+
+  beforeAll(async () => {
+    db = new pg.Client({
+      host: process.env.POSTGRES_HOST,
+      port: Number(process.env.POSTGRES_PORT),
+      user: process.env.POSTGRES_USER,
+      database: process.env.POSTGRES_DB,
+      password: process.env.POSTGRES_PASSWORD,
+    });
+    await db.connect();
+  });
+
+  afterAll(async () => {
+    await db.end();
+  });
+
+  it("returns 200 with the current time and the database status", async () => {
+    const before = Date.now();
+    const response = await fetch(`${baseUrl}/api/v1/status`);
+    const after = Date.now();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/application\/json/);
+
+    const updatedAt = new Date(body.updated_at);
+    expect(updatedAt.toISOString()).toBe(body.updated_at);
+    expect(updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(updatedAt.getTime()).toBeLessThanOrEqual(after);
+
+    const database = body.dependencies.database;
+    const { rows: version } = await db.query("SHOW server_version;");
+    const { rows: max } = await db.query("SHOW max_connections;");
+
+    expect(database.version).toBe(version[0].server_version);
+    expect(database.version).toMatch(/^19\./);
+    expect(database.max_connections).toBe(Number(max[0].max_connections));
+    expect(database.opened_connections).toBeGreaterThanOrEqual(1);
+    expect(database.opened_connections).toBeLessThanOrEqual(
+      database.max_connections,
+    );
+  });
+
+  it("counts open connections for real", async () => {
+    const read = async () =>
+      (await (await fetch(`${baseUrl}/api/v1/status`)).json()).dependencies
+        .database.opened_connections;
+
+    const baseline = await read();
+
+    // Open two extra connections and check that the API notices them.
+    const extra = [
+      new pg.Client(db.connectionParameters),
+      new pg.Client(db.connectionParameters),
+    ];
+    await Promise.all(extra.map((client) => client.connect()));
+
+    try {
+      expect(await read()).toBe(baseline + 2);
+    } finally {
+      await Promise.all(extra.map((client) => client.end()));
+    }
+  });
+
+  it("returns the date and time freshly on every request", async () => {
+    const first = await (await fetch(`${baseUrl}/api/v1/status`)).json();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = await (await fetch(`${baseUrl}/api/v1/status`)).json();
+
+    expect(second.updated_at).not.toBe(first.updated_at);
+  });
+});

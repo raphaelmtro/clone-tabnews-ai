@@ -9,7 +9,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "test": "vitest run"
+    "test": "vitest run",
+    "services:up": "docker compose --env-file .env.development up -d --wait",
+    "services:stop": "docker compose --env-file .env.development stop",
+    "services:down": "docker compose --env-file .env.development down"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs}": [
@@ -22,11 +25,13 @@
   },
   "dependencies": {
     "next": "16.2.12",
+    "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-confetti": "^6.4.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@vitest/eslint-plugin": "^1.6.28",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.2.12",
     "husky": "^9.1.7",
