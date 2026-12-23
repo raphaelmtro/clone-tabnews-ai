@@ -1,5 +1,9 @@
 import { defineConfig } from "vitest/config";
 
+// Shared local credentials (also used by compose.yaml). Variables that are
+// already set in the environment take precedence.
+process.loadEnvFile(".env.development");
+
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.js"],
