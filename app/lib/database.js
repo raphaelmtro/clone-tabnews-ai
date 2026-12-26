@@ -19,10 +19,16 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1"];
 function getConnectionConfig() {
   const config = { connectionTimeoutMillis: 5000 };
   let host;
+  let sslDisabled = false;
 
+  // `DATABASE_URL` (the format hosted providers such as Neon hand out) is
+  // preferred over the individual variables whenever it exists.
   if (process.env.DATABASE_URL) {
+    const url = new URL(process.env.DATABASE_URL);
+
     config.connectionString = process.env.DATABASE_URL;
-    host = new URL(process.env.DATABASE_URL).hostname;
+    host = url.hostname;
+    sslDisabled = url.searchParams.get("sslmode") === "disable";
   } else {
     const missing = REQUIRED_VARIABLES.filter((name) => !process.env[name]);
 
@@ -42,8 +48,10 @@ function getConnectionConfig() {
     config.password = process.env.POSTGRES_PASSWORD;
   }
 
-  // Hosted databases require TLS; the local Docker one does not support it.
-  if (process.env.NODE_ENV === "production" && !LOCAL_HOSTS.includes(host)) {
+  // Hosted databases (Neon, ...) require TLS, in any environment. The local
+  // Docker one does not support it. A `sslmode` in the URL takes precedence
+  // over this default, and `sslmode=disable` opts out.
+  if (!sslDisabled && !LOCAL_HOSTS.includes(host)) {
     config.ssl = true;
   }
 

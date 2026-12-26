@@ -5,6 +5,7 @@ const MISCONFIGURED_PORT = PORT + 1;
 const UNREACHABLE_PORT = PORT + 2;
 // Nothing ever listens here, so database connections are refused.
 const CLOSED_DATABASE_PORT = PORT + 3;
+const URL_PREFERRED_PORT = PORT + 4;
 
 const servers = [];
 
@@ -35,6 +36,19 @@ function unreachableDatabaseEnv() {
 
   return {
     ...env,
+    POSTGRES_HOST: "127.0.0.1",
+    POSTGRES_PORT: String(CLOSED_DATABASE_PORT),
+    POSTGRES_USER: "nobody",
+    POSTGRES_DB: "nothing",
+    POSTGRES_PASSWORD: "not-a-real-password",
+  };
+}
+
+// Both settings exist, but the individual variables are wrong: the server only
+// works if `DATABASE_URL` is the one being used.
+function databaseUrlPreferredEnv() {
+  return {
+    ...process.env, // includes the valid DATABASE_URL
     POSTGRES_HOST: "127.0.0.1",
     POSTGRES_PORT: String(CLOSED_DATABASE_PORT),
     POSTGRES_USER: "nobody",
@@ -102,6 +116,10 @@ export async function setup({ provide }) {
   provide(
     "unreachableBaseUrl",
     await startServer(UNREACHABLE_PORT, unreachableDatabaseEnv()),
+  );
+  provide(
+    "urlPreferredBaseUrl",
+    await startServer(URL_PREFERRED_PORT, databaseUrlPreferredEnv()),
   );
 }
 

@@ -5,6 +5,7 @@ const baseUrl = inject("baseUrl");
 const ERROR_MESSAGE = "503: Could not read the database status.";
 const misconfiguredBaseUrl = inject("misconfiguredBaseUrl");
 const unreachableBaseUrl = inject("unreachableBaseUrl");
+const urlPreferredBaseUrl = inject("urlPreferredBaseUrl");
 
 describe("GET /api/v1/status", () => {
   // Direct connection used to cross-check what the API reports.
@@ -118,5 +119,17 @@ describe("GET /api/v1/status with an unreachable database", () => {
     expect(body).toEqual({ error: ERROR_MESSAGE });
     expect(JSON.stringify(body)).not.toMatch(/ECONNREFUSED|127\.0\.0\.1/);
     expect(JSON.stringify(body)).not.toContain("not-a-real-password");
+  });
+});
+
+describe("GET /api/v1/status with DATABASE_URL and split credentials", () => {
+  // The POSTGRES_* variables point to a closed port; only DATABASE_URL works.
+  it("prefers DATABASE_URL over the individual variables", async () => {
+    const response = await fetch(`${urlPreferredBaseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    expect(body.error).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(body.dependencies.database.version).toMatch(/^19\./);
   });
 });
