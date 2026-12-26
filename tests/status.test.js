@@ -101,8 +101,9 @@ describe("GET /api/v1/status without database configuration", () => {
 
     expect(response.status).toBe(503);
     expect(body.code).toBe("DATABASE_NOT_CONFIGURED");
-    expect(body.error).toMatch(/Missing environment variables:/);
-    expect(body.error).toContain("POSTGRES_PASSWORD");
-    expect(body.error).not.toMatch(/could not read the database status/i);
+    expect(body.error).toBe("503: internal server error");
+    // `message` carries the original error.
+    expect(body.message).toMatch(/Missing environment variables:/);
+    expect(body.message).toContain("POSTGRES_PASSWORD");
   });
 });

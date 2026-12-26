@@ -28,7 +28,11 @@ export async function GET() {
     console.error("GET /api/v1/status failed:", error);
 
     return Response.json(
-      { error: describeError(error), code: error.code ?? null },
+      {
+        error: "503: internal server error",
+        message: describeError(error),
+        code: error.code ?? null,
+      },
       { status: 503 },
     );
   }
