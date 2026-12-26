@@ -2,6 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 const baseUrl = inject("baseUrl");
+const ERROR_MESSAGE = "503: Could not read the database status.";
 const misconfiguredBaseUrl = inject("misconfiguredBaseUrl");
 const unreachableBaseUrl = inject("unreachableBaseUrl");
 
@@ -96,26 +97,26 @@ describe("GET /api/v1/status", () => {
 
 describe("GET /api/v1/status without database configuration", () => {
   // Server started like a deployed host where the variables were never set.
-  it("answers 503 with only the error message", async () => {
+  it("answers 503 with only the generic error message", async () => {
     const response = await fetch(`${misconfiguredBaseUrl}/api/v1/status`);
     const body = await response.json();
 
     expect(response.status).toBe(503);
     // Only the error message, and nothing about variables or error codes.
-    expect(body).toEqual({ error: "Database is not configured." });
+    expect(body).toEqual({ error: ERROR_MESSAGE });
     expect(JSON.stringify(body)).not.toMatch(/POSTGRES|DATABASE_URL|code/);
   });
 });
 
 describe("GET /api/v1/status with an unreachable database", () => {
   // Credentials are set, but nothing is listening on the database port.
-  it("answers 503 with only the raw connection error message", async () => {
+  it("answers 503 with only the generic error message", async () => {
     const response = await fetch(`${unreachableBaseUrl}/api/v1/status`);
     const body = await response.json();
 
     expect(response.status).toBe(503);
-    expect(Object.keys(body)).toEqual(["error"]);
-    expect(body.error).toMatch(/ECONNREFUSED/);
+    expect(body).toEqual({ error: ERROR_MESSAGE });
+    expect(JSON.stringify(body)).not.toMatch(/ECONNREFUSED|127\.0\.0\.1/);
     expect(JSON.stringify(body)).not.toContain("not-a-real-password");
   });
 });

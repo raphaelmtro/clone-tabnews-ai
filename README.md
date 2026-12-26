@@ -24,4 +24,4 @@ npm run services:down  # remove the container
 npm test               # build, start the server, run the E2E tests, stop the server
 ```
 
-`.env.development` is only loaded by `next dev`. Deployed environments (for example Vercel) must set the database variables themselves: either `DATABASE_URL`, or `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_DB` and `POSTGRES_PASSWORD`, pointing to a hosted PostgreSQL. In production, TLS is enabled for any host that is not local. If they are missing, `/api/v1/status` answers 503 with a short error message; the missing variable names are only written to the server logs.
+`.env.development` is only loaded by `next dev`. Deployed environments (for example Vercel) must set the database variables themselves: either `DATABASE_URL`, or `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_DB` and `POSTGRES_PASSWORD`, pointing to a hosted PostgreSQL. In production, TLS is enabled for any host that is not local. If they are missing, `/api/v1/status` answers 503 with a generic error message; the real error (for example the missing variable names) is only written to the server logs.

@@ -29,7 +29,7 @@ export async function GET() {
     console.error("GET /api/v1/status failed:", error);
 
     return Response.json(
-      { error: error.message || error.name },
+      { error: "503: Could not read the database status." },
       { status: 503 },
     );
   }
