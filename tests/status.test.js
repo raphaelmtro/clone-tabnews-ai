@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 const baseUrl = inject("baseUrl");
 const misconfiguredBaseUrl = inject("misconfiguredBaseUrl");
+const unreachableBaseUrl = inject("unreachableBaseUrl");
 
 describe("GET /api/v1/status", () => {
   // Direct connection used to cross-check what the API reports.
@@ -103,5 +104,18 @@ describe("GET /api/v1/status without database configuration", () => {
     // Only the error message, and nothing about variables or error codes.
     expect(body).toEqual({ error: "Database is not configured." });
     expect(JSON.stringify(body)).not.toMatch(/POSTGRES|DATABASE_URL|code/);
+  });
+});
+
+describe("GET /api/v1/status with an unreachable database", () => {
+  // Credentials are set, but nothing is listening on the database port.
+  it("answers 503 with only the raw connection error message", async () => {
+    const response = await fetch(`${unreachableBaseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(Object.keys(body)).toEqual(["error"]);
+    expect(body.error).toMatch(/ECONNREFUSED/);
+    expect(JSON.stringify(body)).not.toContain("not-a-real-password");
   });
 });

@@ -2,6 +2,9 @@ import { spawn, spawnSync } from "node:child_process";
 
 const PORT = Number(process.env.TEST_PORT ?? "3100");
 const MISCONFIGURED_PORT = PORT + 1;
+const UNREACHABLE_PORT = PORT + 2;
+// Nothing ever listens here, so database connections are refused.
+const CLOSED_DATABASE_PORT = PORT + 3;
 
 const servers = [];
 
@@ -23,6 +26,21 @@ function misconfiguredEnv() {
   }
 
   return env;
+}
+
+// A host where the variables are set, but the database can't be reached.
+function unreachableDatabaseEnv() {
+  // `DATABASE_URL` would take precedence over the POSTGRES_* variables.
+  const { DATABASE_URL: _ignored, ...env } = process.env;
+
+  return {
+    ...env,
+    POSTGRES_HOST: "127.0.0.1",
+    POSTGRES_PORT: String(CLOSED_DATABASE_PORT),
+    POSTGRES_USER: "nobody",
+    POSTGRES_DB: "nothing",
+    POSTGRES_PASSWORD: "not-a-real-password",
+  };
 }
 
 async function startServer(port, env) {
@@ -80,6 +98,10 @@ export async function setup({ provide }) {
   provide(
     "misconfiguredBaseUrl",
     await startServer(MISCONFIGURED_PORT, misconfiguredEnv()),
+  );
+  provide(
+    "unreachableBaseUrl",
+    await startServer(UNREACHABLE_PORT, unreachableDatabaseEnv()),
   );
 }
 
