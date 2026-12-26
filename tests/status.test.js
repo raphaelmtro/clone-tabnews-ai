@@ -22,6 +22,19 @@ describe("GET /api/v1/status", () => {
     await db.end();
   });
 
+  it("reaches the database properly", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    // Show the route's own error in the failure message.
+    expect(
+      response.status,
+      `status route answered: ${JSON.stringify(body)}`,
+    ).toBe(200);
+    expect(body.error).toBeUndefined();
+    expect(body.dependencies.database.version).toMatch(/^19\./);
+  });
+
   it("returns 200 with the current time and the database status", async () => {
     const before = Date.now();
     const response = await fetch(`${baseUrl}/api/v1/status`);
