@@ -2,6 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 const baseUrl = inject("baseUrl");
+const misconfiguredBaseUrl = inject("misconfiguredBaseUrl");
 
 describe("GET /api/v1/status", () => {
   // Direct connection used to cross-check what the API reports.
@@ -89,5 +90,19 @@ describe("GET /api/v1/status", () => {
     const second = await (await fetch(`${baseUrl}/api/v1/status`)).json();
 
     expect(second.updated_at).not.toBe(first.updated_at);
+  });
+});
+
+describe("GET /api/v1/status without database configuration", () => {
+  // Server started like a deployed host where the variables were never set.
+  it("answers 503 with the real error instead of a generic one", async () => {
+    const response = await fetch(`${misconfiguredBaseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.code).toBe("DATABASE_NOT_CONFIGURED");
+    expect(body.error).toMatch(/Missing environment variables:/);
+    expect(body.error).toContain("POSTGRES_PASSWORD");
+    expect(body.error).not.toMatch(/could not read the database status/i);
   });
 });

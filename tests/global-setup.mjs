@@ -1,14 +1,19 @@
 import { spawn, spawnSync } from "node:child_process";
 
-const PORT = process.env.TEST_PORT ?? "3100";
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+const PORT = Number(process.env.TEST_PORT ?? "3100");
+const MISCONFIGURED_PORT = PORT + 1;
 
-let server;
+const servers = [];
 
-// In production `next start` never loads `.env.development`, and the host has
-// no database variables configured. Reproduce that by not handing the
-// database credentials to the server (the tests still use them directly).
-function productionEnv() {
+// `next start` never loads `.env.development` (only `next dev` does), so a
+// deployed host must provide the database variables itself. The "configured"
+// server gets them as real environment variables, as a host would.
+function configuredEnv() {
+  return { ...process.env };
+}
+
+// A host where nobody set the database variables up.
+function misconfiguredEnv() {
   const env = { ...process.env };
 
   for (const key of Object.keys(env)) {
@@ -20,8 +25,16 @@ function productionEnv() {
   return env;
 }
 
-async function waitForServer(timeoutMs = 60_000) {
-  const deadline = Date.now() + timeoutMs;
+async function startServer(port, env) {
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const server = spawn(
+    "npx",
+    ["next", "start", "-H", "127.0.0.1", "-p", String(port)],
+    { stdio: "inherit", detached: true, env },
+  );
+  servers.push(server);
+
+  const deadline = Date.now() + 60_000;
 
   while (Date.now() < deadline) {
     if (server.exitCode !== null) {
@@ -29,18 +42,18 @@ async function waitForServer(timeoutMs = 60_000) {
     }
 
     try {
-      await fetch(BASE_URL, { signal: AbortSignal.timeout(2000) });
-      return;
+      await fetch(baseUrl, { signal: AbortSignal.timeout(2000) });
+      return baseUrl;
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
 
-  throw new Error(`Server did not become ready at ${BASE_URL}`);
+  throw new Error(`Server did not become ready at ${baseUrl}`);
 }
 
-function stopServer() {
-  if (!server || server.exitCode !== null) return;
+function stopServer(server) {
+  if (server.exitCode !== null) return;
 
   try {
     // Kill the whole process group (npx/next spawn child processes).
@@ -50,29 +63,31 @@ function stopServer() {
   }
 }
 
+function stopAll() {
+  servers.forEach(stopServer);
+}
+
 export async function setup({ provide }) {
   const build = spawnSync("npm", ["run", "build"], { stdio: "inherit" });
   if (build.status !== 0) {
     throw new Error("`npm run build` failed");
   }
 
-  server = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", PORT], {
-    stdio: "inherit",
-    detached: true,
-    env: productionEnv(),
-  });
+  // Make sure the servers die even if the run is interrupted.
+  process.once("exit", stopAll);
 
-  // Make sure the server dies even if the run is interrupted.
-  process.once("exit", stopServer);
-
-  await waitForServer();
-  provide("baseUrl", BASE_URL);
+  provide("baseUrl", await startServer(PORT, configuredEnv()));
+  provide(
+    "misconfiguredBaseUrl",
+    await startServer(MISCONFIGURED_PORT, misconfiguredEnv()),
+  );
 }
 
 export async function teardown() {
-  if (!server || server.exitCode !== null) return;
+  const closed = servers
+    .filter((server) => server.exitCode === null)
+    .map((server) => new Promise((resolve) => server.once("exit", resolve)));
 
-  const closed = new Promise((resolve) => server.once("exit", resolve));
-  stopServer();
-  await closed;
+  stopAll();
+  await Promise.all(closed);
 }
