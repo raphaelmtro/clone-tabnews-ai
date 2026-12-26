@@ -95,15 +95,13 @@ describe("GET /api/v1/status", () => {
 
 describe("GET /api/v1/status without database configuration", () => {
   // Server started like a deployed host where the variables were never set.
-  it("answers 503 with the real error instead of a generic one", async () => {
+  it("answers 503 with only the error message", async () => {
     const response = await fetch(`${misconfiguredBaseUrl}/api/v1/status`);
     const body = await response.json();
 
     expect(response.status).toBe(503);
-    expect(body.code).toBe("DATABASE_NOT_CONFIGURED");
-    expect(body.error).toBe("503: internal server error");
-    // `message` carries the original error.
-    expect(body.message).toMatch(/Missing environment variables:/);
-    expect(body.message).toContain("POSTGRES_PASSWORD");
+    // Only the error message, and nothing about variables or error codes.
+    expect(body).toEqual({ error: "Database is not configured." });
+    expect(JSON.stringify(body)).not.toMatch(/POSTGRES|DATABASE_URL|code/);
   });
 });

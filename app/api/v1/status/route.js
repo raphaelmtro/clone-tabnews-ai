@@ -25,25 +25,12 @@ export async function GET() {
       dependencies: { database },
     });
   } catch (error) {
+    // The full error (with details) stays in the server logs only.
     console.error("GET /api/v1/status failed:", error);
 
     return Response.json(
-      {
-        error: "503: internal server error",
-        message: describeError(error),
-        code: error.code ?? null,
-      },
+      { error: error.message || error.name },
       { status: 503 },
     );
   }
-}
-
-// Connection failures are often an AggregateError (e.g. localhost resolving to
-// both IPv4 and IPv6) whose own `message` is empty, so collect the inner ones.
-function describeError(error) {
-  const messages = error.errors?.length
-    ? error.errors.map((inner) => inner.message)
-    : [error.message];
-
-  return messages.filter(Boolean).join("; ") || error.name || "Unknown error";
 }

@@ -10,10 +10,6 @@ const REQUIRED_VARIABLES = [
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1"];
 
-class DatabaseConfigError extends Error {
-  code = "DATABASE_NOT_CONFIGURED";
-}
-
 /**
  * Reads the connection settings from the environment: either `DATABASE_URL`
  * or the individual `POSTGRES_*` variables. `.env.development` is only loaded
@@ -31,9 +27,11 @@ function getConnectionConfig() {
     const missing = REQUIRED_VARIABLES.filter((name) => !process.env[name]);
 
     if (missing.length > 0) {
-      throw new DatabaseConfigError(
+      // Names go to the server logs only, never to the HTTP response.
+      console.error(
         `Database is not configured. Missing environment variables: ${missing.join(", ")} (or set DATABASE_URL).`,
       );
+      throw new Error("Database is not configured.");
     }
 
     host = process.env.POSTGRES_HOST;
