@@ -2,6 +2,9 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 const baseUrl = inject("baseUrl");
+const ERROR_MESSAGE = "503: Could not read the database status.";
+const misconfiguredBaseUrl = inject("misconfiguredBaseUrl");
+const unreachableBaseUrl = inject("unreachableBaseUrl");
 
 describe("GET /api/v1/status", () => {
   // Direct connection used to cross-check what the API reports.
@@ -20,6 +23,19 @@ describe("GET /api/v1/status", () => {
 
   afterAll(async () => {
     await db.end();
+  });
+
+  it("reaches the database properly", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    // Show the route's own error in the failure message.
+    expect(
+      response.status,
+      `status route answered: ${JSON.stringify(body)}`,
+    ).toBe(200);
+    expect(body.error).toBeUndefined();
+    expect(body.dependencies.database.version).toMatch(/^19\./);
   });
 
   it("returns 200 with the current time and the database status", async () => {
@@ -76,5 +92,31 @@ describe("GET /api/v1/status", () => {
     const second = await (await fetch(`${baseUrl}/api/v1/status`)).json();
 
     expect(second.updated_at).not.toBe(first.updated_at);
+  });
+});
+
+describe("GET /api/v1/status without database configuration", () => {
+  // Server started like a deployed host where the variables were never set.
+  it("answers 503 with only the generic error message", async () => {
+    const response = await fetch(`${misconfiguredBaseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    // Only the error message, and nothing about variables or error codes.
+    expect(body).toEqual({ error: ERROR_MESSAGE });
+    expect(JSON.stringify(body)).not.toMatch(/POSTGRES|DATABASE_URL|code/);
+  });
+});
+
+describe("GET /api/v1/status with an unreachable database", () => {
+  // Credentials are set, but nothing is listening on the database port.
+  it("answers 503 with only the generic error message", async () => {
+    const response = await fetch(`${unreachableBaseUrl}/api/v1/status`);
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body).toEqual({ error: ERROR_MESSAGE });
+    expect(JSON.stringify(body)).not.toMatch(/ECONNREFUSED|127\.0\.0\.1/);
+    expect(JSON.stringify(body)).not.toContain("not-a-real-password");
   });
 });

@@ -10,8 +10,7 @@ export async function GET() {
       const version = await client.query("SHOW server_version;");
       const maxConnections = await client.query("SHOW max_connections;");
       const openedConnections = await client.query(
-        "SELECT count(*)::int AS opened_connections FROM pg_stat_activity WHERE datname = $1;",
-        [process.env.POSTGRES_DB],
+        "SELECT count(*)::int AS opened_connections FROM pg_stat_activity WHERE datname = current_database();",
       );
 
       return {
@@ -26,10 +25,11 @@ export async function GET() {
       dependencies: { database },
     });
   } catch (error) {
+    // The full error (with details) stays in the server logs only.
     console.error("GET /api/v1/status failed:", error);
 
     return Response.json(
-      { error: "Could not read the database status." },
+      { error: "503: Could not read the database status." },
       { status: 503 },
     );
   }
