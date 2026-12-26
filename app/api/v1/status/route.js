@@ -29,8 +29,18 @@ export async function GET() {
     console.error("GET /api/v1/status failed:", error);
 
     return Response.json(
-      { error: "Could not read the database status." },
+      { error: describeError(error), code: error.code ?? null },
       { status: 503 },
     );
   }
+}
+
+// Connection failures are often an AggregateError (e.g. localhost resolving to
+// both IPv4 and IPv6) whose own `message` is empty, so collect the inner ones.
+function describeError(error) {
+  const messages = error.errors?.length
+    ? error.errors.map((inner) => inner.message)
+    : [error.message];
+
+  return messages.filter(Boolean).join("; ") || error.name || "Unknown error";
 }
