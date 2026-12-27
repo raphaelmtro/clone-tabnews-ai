@@ -1,6 +1,6 @@
 import { describe, expect, inject, it } from "vitest";
 
-const baseUrl = inject("baseUrl");
+const baseUrl = inject("baseUrls").configured;
 
 describe("production server", () => {
   it("returns 200 and displays 'Work in progress' on the home page", async () => {

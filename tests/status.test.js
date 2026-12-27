@@ -1,10 +1,9 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
-const baseUrl = inject("baseUrl");
+const baseUrls = inject("baseUrls");
+const baseUrl = baseUrls.configured;
 const ERROR_MESSAGE = "503: Could not read the database status.";
-const misconfiguredBaseUrl = inject("misconfiguredBaseUrl");
-const unreachableBaseUrl = inject("unreachableBaseUrl");
 
 describe("GET /api/v1/status", () => {
   // Direct connection used to cross-check what the API reports.
@@ -98,7 +97,7 @@ describe("GET /api/v1/status", () => {
 describe("GET /api/v1/status without database configuration", () => {
   // Server started like a deployed host where the variables were never set.
   it("answers 503 with only the generic error message", async () => {
-    const response = await fetch(`${misconfiguredBaseUrl}/api/v1/status`);
+    const response = await fetch(`${baseUrls.misconfigured}/api/v1/status`);
     const body = await response.json();
 
     expect(response.status).toBe(503);
@@ -111,12 +110,55 @@ describe("GET /api/v1/status without database configuration", () => {
 describe("GET /api/v1/status with an unreachable database", () => {
   // Credentials are set, but nothing is listening on the database port.
   it("answers 503 with only the generic error message", async () => {
-    const response = await fetch(`${unreachableBaseUrl}/api/v1/status`);
+    const response = await fetch(`${baseUrls.unreachable}/api/v1/status`);
     const body = await response.json();
 
     expect(response.status).toBe(503);
     expect(body).toEqual({ error: ERROR_MESSAGE });
     expect(JSON.stringify(body)).not.toMatch(/ECONNREFUSED|127\.0\.0\.1/);
     expect(JSON.stringify(body)).not.toContain("not-a-real-password");
+  });
+});
+
+describe("GET /api/v1/status with DATABASE_URL and split credentials", () => {
+  // The POSTGRES_* variables point to a closed port; only DATABASE_URL works.
+  it("prefers DATABASE_URL over the individual variables", async () => {
+    const response = await fetch(`${baseUrls.urlPreferred}/api/v1/status`);
+    const body = await response.json();
+
+    expect(body.error).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(body.dependencies.database.version).toMatch(/^19\./);
+  });
+});
+
+describe("GET /api/v1/status on Vercel environments", () => {
+  async function getStatus(baseUrl) {
+    const response = await fetch(`${baseUrl}/api/v1/status`);
+
+    return { response, body: await response.json() };
+  }
+
+  it("uses DATABASE_URL_ACC in preview, ignoring the other URLs", async () => {
+    const { response, body } = await getStatus(baseUrls.preview);
+
+    expect(body.error).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(body.dependencies.database.version).toMatch(/^19\./);
+  });
+
+  it("uses DATABASE_URL_PRD in production, ignoring the other URLs", async () => {
+    const { response, body } = await getStatus(baseUrls.production);
+
+    expect(body.error).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(body.dependencies.database.version).toMatch(/^19\./);
+  });
+
+  it("does not fall back to the preview database in production", async () => {
+    const { response, body } = await getStatus(baseUrls.productionWithoutUrl);
+
+    expect(response.status).toBe(503);
+    expect(body).toEqual({ error: ERROR_MESSAGE });
   });
 });
